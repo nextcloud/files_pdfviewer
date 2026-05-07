@@ -12,23 +12,11 @@ import { getSharingToken } from '@nextcloud/sharing/public'
  * or /public.php/dav/files/SHARING_TOKEN for public shares
  */
 export const getRootPath = function() {
-	if (!isPublic()) {
-		return generateRemoteUrl(`dav${getUserRoot()}`)
-	} else {
-		return generateRemoteUrl('dav').replace('/remote.php', '/public.php') + `/files/${getSharingToken()}`
-	}
-}
-
-/**
- * Get the user root path relative to
- * the dav service endpoint
- */
-export const getUserRoot = function() {
+	const davUrl = generateRemoteUrl('dav')
 	if (isPublic()) {
-		throw new Error('No user logged in')
+		return davUrl.replace('/remote.php', '/public.php') + `/files/${getSharingToken()}`
 	}
-
-	return `/files/${getCurrentUser().uid}`
+	return davUrl + `/files/${getCurrentUser().uid}`
 }
 
 /**
