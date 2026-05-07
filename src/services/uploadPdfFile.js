@@ -7,7 +7,6 @@ import axios from '@nextcloud/axios'
 import { encodePath } from '@nextcloud/paths'
 
 import { getRootPath } from '../utils/davUtils.js'
-import { getSharingToken } from '@nextcloud/sharing/public'
 
 /**
  * Upload the given contents of a PDF file to the given filename.
@@ -37,13 +36,6 @@ export default async function(filename, data) {
 			// is set.
 			requesttoken: getRequestToken(),
 		},
-	}
-	if (getSharingToken()) {
-		requestConfig.auth = {
-			// Password is not needed due to "public_link_authenticated" being
-			// set in the session when the share was loaded.
-			username: getSharingToken(),
-		}
 	}
 
 	// Uploading file with nextcloud axios. This will create a new file version
