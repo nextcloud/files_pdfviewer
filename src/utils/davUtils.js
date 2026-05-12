@@ -28,7 +28,7 @@ export const getUserRoot = function() {
 		throw new Error('No user logged in')
 	}
 
-	return `/files/${getCurrentUser()?.uid}`
+	return `/files/${getCurrentUser().uid}`
 }
 
 /**
