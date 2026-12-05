@@ -3,12 +3,18 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
   -->
 <template>
-	<iframe
-		v-if="isDownloadable || allowViewWithoutDownload"
-		ref="iframe"
-		class="files-pdfviewer__iframe"
-		:src="iframeSrc"
-		@load="onIFrameLoaded" />
+	<template v-if="isDownloadable || allowViewWithoutDownload">
+		<iframe
+			ref="iframe"
+			class="files-pdfviewer__iframe"
+			:src="iframeSrc"
+			@load="onIFrameLoaded" />
+		<ReadingView
+			v-if="readingDocument && readingMode"
+			:pdfDocument="readingDocument"
+			@close="readingMode = false"
+			@showPage="showPage" />
+	</template>
 	<div v-else-if="!isRichDocumentsAvailable" id="emptycontent">
 		<div class="icon-error" />
 		<h3>{{ t('files_pdfviewer', 'To view a shared PDF file, the download needs to be allowed for this file share') }}</h3>
@@ -23,12 +29,22 @@ import { getLanguage, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { getHandlers, getViewer } from '@nextcloud/viewer'
 import { markRaw } from 'vue'
+import ReadingView from '../components/ReadingView.vue'
 import logger from '../services/logger.js'
 import uploadPdfFile from '../services/uploadPdfFile.js'
 import { isDownloadable, isDownloadHidden } from '../utils/downloadRestrictions.js'
+import { isNarrowScreen } from '../utils/reflowText.js'
+
+// An open book (Material Design « menu_book », Apache-2.0)
+const READING_MODE_ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 5c-1.1-.35-2.3-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z'/%3E%3C/svg%3E"
 
 export default {
 	name: 'PDFView',
+
+	components: {
+		ReadingView,
+	},
+
 	inheritAttrs: false,
 	props: {
 		// the file on screen, handed over by the viewer
@@ -51,6 +67,10 @@ export default {
 			// Marked raw (see below): pdf.js's "eventBus" uses private class
 			// fields, which break behind a Vue reactive proxy.
 			PDFViewerApplication: null,
+			// The loaded document, once it can be shown in the reading mode
+			// (marked raw too, for the same reason)
+			readingDocument: null,
+			readingMode: false,
 		}
 	},
 
@@ -84,6 +104,20 @@ export default {
 		isEditable() {
 			return (this.file.permissions & Permission.UPDATE) !== 0
 		},
+
+		canShowReadingMode() {
+			// The reading mode shows the text as plain, selectable text, so
+			// not when the share hides the download (text selection is
+			// disabled then)
+			return this.isDownloadable && !this.hideDownload
+		},
+	},
+
+	watch: {
+		file() {
+			this.readingDocument = null
+			this.readingMode = false
+		},
 	},
 
 	async mounted() {
@@ -105,7 +139,7 @@ export default {
 
 		this.$emit('loaded')
 		this.$nextTick(function() {
-			this.$el.focus()
+			this.$refs.iframe?.focus()
 		})
 	},
 
@@ -225,6 +259,12 @@ export default {
 				}
 			})
 
+			// On a phone, a whole page is too small to read: the text is
+			// shown first as one column at the width of the screen
+			this.PDFViewerApplication.eventBus.on('documentloaded', () => {
+				this.onDocumentLoaded(isNarrowScreen(this.$refs.iframe.contentWindow))
+			})
+
 			if (this.hideDownload || (!this.isDownloadable && this.allowViewWithoutDownload)) {
 				const pdfViewer = this.getIframeDocument().querySelector('.pdfViewer')
 
@@ -264,6 +304,51 @@ export default {
 			const PDFViewerApplicationOptions = this.$refs.iframe.contentWindow.PDFViewerApplicationOptions
 
 			logger.debug('Initialized files_pdfviewer', PDFViewerApplicationOptions.getAll())
+		},
+
+		onDocumentLoaded(narrowScreen) {
+			if (!this.canShowReadingMode) {
+				return
+			}
+			this.readingDocument = markRaw(this.PDFViewerApplication.pdfDocument)
+			this.addReadingModeButton()
+			this.readingMode = narrowScreen
+		},
+
+		// « Reading mode », first in the » menu of the toolbar.
+		addReadingModeButton() {
+			const document = this.getIframeDocument?.()
+			const menu = document?.getElementById('secondaryToolbarButtonContainer')
+			if (!menu || document.getElementById('nextcloudReadingModeButton')) {
+				return
+			}
+
+			const button = document.createElement('button')
+			button.id = 'nextcloudReadingModeButton'
+			button.type = 'button'
+			button.className = 'toolbarButton labeled'
+			const label = document.createElement('span')
+			label.textContent = t('files_pdfviewer', 'Reading mode')
+			button.append(label)
+			button.addEventListener('click', () => {
+				this.PDFViewerApplication.secondaryToolbar?.close()
+				this.readingMode = true
+			})
+			menu.prepend(button)
+
+			// Its icon, an open book, drawn like the other icons of the menu
+			const style = document.createElement('style')
+			style.id = 'nextcloudReadingModeStyle'
+			style.textContent = `:is(#secondaryToolbar #secondaryToolbarButtonContainer) #nextcloudReadingModeButton::before {
+	-webkit-mask-image: url("${READING_MODE_ICON}");
+	mask-image: url("${READING_MODE_ICON}");
+}`
+			document.head.append(style)
+		},
+
+		showPage(page) {
+			this.readingMode = false
+			this.PDFViewerApplication.page = page
 		},
 
 		handleWebviewerloaded() {
