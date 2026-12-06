@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 df9c3ffbea41138d5e80b1a68b14087d block-merge-freeze.yml
 dc9e7108a089533c9190ffdd31ff1aac command-compile.yml
-8793a89e00f8b56749af24bd0cf1e53c dependabot-approve-merge.yml
+9dad14cb3593202357410f219a1e1e1d dependabot-approve-merge.yml
 0ff0efd6f3f30dba409986cfa0855be3 fixup.yml
 82e70109fb7f75f7675daa08d4fcfb6f lint-eslint.yml
 4c8f561064a4c5401b533ff1999841c7 lint-php-cs.yml
