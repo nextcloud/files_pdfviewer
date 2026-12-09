@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: MIT
 df9c3ffbea41138d5e80b1a68b14087d block-merge-freeze.yml
-dc9e7108a089533c9190ffdd31ff1aac command-compile.yml
+3e4673a1acddf25fd835f0bbfee590a1 command-compile.yml
 9dad14cb3593202357410f219a1e1e1d dependabot-approve-merge.yml
 0ff0efd6f3f30dba409986cfa0855be3 fixup.yml
 82e70109fb7f75f7675daa08d4fcfb6f lint-eslint.yml
