@@ -47,4 +47,11 @@ webpackConfig.plugins = [
 	}),
 ]
 
+// vue-demi picks its Vue 2 build in a postinstall script, which
+// npmbuildbot skips (npm ci --ignore-scripts)
+webpackConfig.resolve.alias = {
+	...webpackConfig.resolve.alias,
+	'vue-demi$': path.resolve(__dirname, 'node_modules', 'vue-demi', 'lib', 'v2.7', 'index.mjs'),
+}
+
 module.exports = webpackConfig
