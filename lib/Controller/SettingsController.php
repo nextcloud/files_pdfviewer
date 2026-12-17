@@ -10,8 +10,10 @@ declare(strict_types=1);
 namespace OCA\Files_PDFViewer\Controller;
 
 use OCA\Files_PDFViewer\AppInfo\Application;
+use OCA\Files_PDFViewer\AuditLog\Operation;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IRequest;
 
@@ -20,6 +22,7 @@ class SettingsController extends OCSController {
 	public function __construct(
 		IRequest $request,
 		private IConfig $config,
+		private IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -48,6 +51,10 @@ class SettingsController extends OCSController {
 			'enable_scripting',
 			$enableScripting ? 'yes' : 'no'
 		);
+		$this->eventDispatcher->dispatchTyped(Operation::ScriptingUpdated->event(
+			'PDF scripting was set to %s',
+			['enabled' => $enableScripting ? 'yes' : 'no'],
+		));
 
 		return new DataResponse([
 			'enableScripting' => $enableScripting,
