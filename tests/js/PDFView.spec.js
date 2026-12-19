@@ -89,4 +89,66 @@ describe('PDFView', () => {
 			expect(emitted).toEqual(['loaded'])
 		})
 	})
+	describe('reading mode', () => {
+		/**
+		 * Run onDocumentLoaded() over a file, once pdf.js loaded it.
+		 *
+		 * @param {boolean} narrowScreen whether the screen is as narrow as a phone
+		 * @param {object} attributes the node attributes a share sets
+		 */
+		function loadOver(narrowScreen, attributes = {}) {
+			const doc = pdf('a.pdf')
+			Object.assign(doc.attributes, attributes)
+			const pdfDocument = { numPages: 1 }
+			const context = { file: doc, PDFViewerApplication: { pdfDocument }, readingDocument: null, readingMode: false, addReadingModeButton: vi.fn() }
+			for (const [name, computed] of Object.entries(PDFView.computed)) {
+				Object.defineProperty(context, name, { get: () => computed.call(context) })
+			}
+			PDFView.methods.onDocumentLoaded.call(context, narrowScreen)
+			return { context, pdfDocument }
+		}
+
+		it('shows the text first on a phone', () => {
+			const { context, pdfDocument } = loadOver(true)
+
+			expect(context.readingMode).toBe(true)
+			expect(context.readingDocument).toBe(pdfDocument)
+		})
+
+		it('keeps the pages first on a wider screen, but can be opened', () => {
+			const { context, pdfDocument } = loadOver(false)
+
+			expect(context.readingMode).toBe(false)
+			expect(context.readingDocument).toBe(pdfDocument)
+		})
+
+		it('keeps the pages when the share hides the download', () => {
+			const { context } = loadOver(true, { 'hide-download': true })
+
+			expect(context.readingMode).toBe(false)
+			expect(context.readingDocument).toBe(null)
+		})
+
+		it('opens from the secondary toolbar menu', () => {
+			const frame = document.implementation.createHTMLDocument()
+			frame.body.innerHTML = '<div id="secondaryToolbarButtonContainer"><button id="secondaryOpenFile"></button></div>'
+			const close = vi.fn()
+			const context = {
+				readingMode: false,
+				getIframeDocument: () => frame,
+				PDFViewerApplication: { secondaryToolbar: { close } },
+			}
+			PDFView.methods.addReadingModeButton.call(context)
+			PDFView.methods.addReadingModeButton.call(context)
+
+			const buttons = frame.querySelectorAll('#nextcloudReadingModeButton')
+			expect(buttons).toHaveLength(1)
+			expect(frame.getElementById('secondaryToolbarButtonContainer').firstElementChild).toBe(buttons[0])
+			expect(buttons[0].textContent).toBe('Reading mode')
+			expect(frame.head.querySelector('#nextcloudReadingModeStyle').textContent).toContain('#nextcloudReadingModeButton::before')
+			buttons[0].click()
+			expect(context.readingMode).toBe(true)
+			expect(close).toHaveBeenCalled()
+		})
+	})
 })
