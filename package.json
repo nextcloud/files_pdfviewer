@@ -36,7 +36,7 @@
     "@nextcloud/paths": "^2.2.2",
     "@nextcloud/router": "^3.0.1",
     "@nextcloud/sharing": "^0.2.5",
-    "@nextcloud/vue": "^8.37.0",
+    "@nextcloud/vue": "^8.42.1",
     "pdfjs-dist": "4.10.38"
   },
   "browserslist": [
